@@ -1,0 +1,1402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Roster — HR Records System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="config.js"></script>
+<style>
+  :root{
+    --bg:#F3F4F7;
+    --surface:#FFFFFF;
+    --ink:#191C26;
+    --ink-soft:#666C7D;
+    --ink-faint:#9498A6;
+    --line:#E4E6EC;
+    --line-soft:#EDEEF2;
+    --navy:#131B2E;
+    --navy-soft:#1E2A45;
+    --navy-line:#2C3A59;
+    --teal:#0E7C6B;
+    --teal-soft:#E4F3EF;
+    --teal-ink:#0A5F52;
+    --amber:#B9740F;
+    --amber-soft:#FBF0DE;
+    --rose:#AE4141;
+    --rose-soft:#FAEAEA;
+    --blue:#3457A6;
+    --blue-soft:#E8EDF9;
+    --radius:10px;
+  }
+  *{box-sizing:border-box;}
+  html,body{height:100%;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    font-size:14px;
+    -webkit-font-smoothing:antialiased;
+  }
+  h1,h2,h3,.display{
+    font-family:'Space Grotesk',sans-serif;
+    letter-spacing:-0.01em;
+  }
+  .mono{font-family:'JetBrains Mono',monospace;letter-spacing:0.02em;}
+  button{font-family:inherit;cursor:pointer;}
+  input,select,textarea{font-family:inherit;font-size:13.5px;}
+  ::selection{background:var(--teal-soft);}
+
+  #app{display:flex;height:100vh;overflow:hidden;}
+
+  /* ---------- Sidebar ---------- */
+  #sidebar{
+    width:300px;
+    min-width:300px;
+    background:var(--navy);
+    color:#EDEFF4;
+    display:flex;
+    flex-direction:column;
+    height:100%;
+  }
+  .brand{
+    padding:20px 18px 14px;
+    border-bottom:1px solid var(--navy-line);
+  }
+  .brand .mark{
+    display:flex;align-items:center;gap:9px;
+  }
+  .brand .dot{
+    width:10px;height:10px;border-radius:3px;background:var(--teal);
+    box-shadow:0 0 0 3px rgba(14,124,107,0.25);
+  }
+  .brand h1{font-size:17px;margin:0;color:#fff;font-weight:700;}
+  .brand p{margin:4px 0 0;font-size:11.5px;color:#8B92A6;letter-spacing:0.03em;text-transform:uppercase;}
+
+  .stat-row{
+    display:flex;gap:8px;padding:14px 18px;border-bottom:1px solid var(--navy-line);
+  }
+  .stat-chip{
+    flex:1;background:var(--navy-soft);border:1px solid var(--navy-line);
+    border-radius:8px;padding:8px 10px;
+  }
+  .stat-chip .n{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;color:#fff;line-height:1;}
+  .stat-chip .l{font-size:10px;color:#8B92A6;margin-top:4px;text-transform:uppercase;letter-spacing:0.04em;}
+
+  .search-wrap{padding:12px 18px;}
+  .search-wrap input{
+    width:100%;padding:9px 11px;border-radius:8px;border:1px solid var(--navy-line);
+    background:var(--navy-soft);color:#fff;outline:none;
+  }
+  .search-wrap input::placeholder{color:#6D7690;}
+  .search-wrap input:focus{border-color:var(--teal);}
+
+  #emp-list{flex:1;overflow-y:auto;padding:4px 10px 10px;}
+  .emp-item{
+    display:flex;align-items:center;gap:10px;padding:9px 8px;border-radius:8px;
+    cursor:pointer;border:1px solid transparent;margin-bottom:2px;
+  }
+  .emp-item:hover{background:var(--navy-soft);}
+  .emp-item.active{background:var(--navy-soft);border-color:var(--teal);}
+  .emp-thumb{
+    width:34px;height:34px;border-radius:7px;background:#3A4360;object-fit:cover;
+    flex-shrink:0;display:flex;align-items:center;justify-content:center;
+    font-size:12px;font-weight:600;color:#C7CCDA;
+  }
+  .emp-item .meta{min-width:0;}
+  .emp-item .name{font-size:13px;font-weight:600;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .emp-item .sub{font-size:11px;color:#8B92A6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:5px;}
+  .status-dot{width:6px;height:6px;border-radius:50%;flex-shrink:0;}
+  .empty-list{color:#6D7690;font-size:12.5px;padding:20px 10px;text-align:center;line-height:1.6;}
+
+  .sidebar-footer{padding:12px 18px 16px;border-top:1px solid var(--navy-line);display:flex;flex-direction:column;gap:8px;}
+  .btn{
+    border:none;border-radius:8px;padding:10px 14px;font-size:13px;font-weight:600;
+    display:flex;align-items:center;justify-content:center;gap:6px;transition:opacity .12s;
+  }
+  .btn:hover{opacity:0.88;}
+  .btn-primary{background:var(--teal);color:#fff;}
+  .btn-ghost{background:var(--navy-soft);color:#EDEFF4;border:1px solid var(--navy-line);}
+  .btn-outline{background:transparent;border:1px solid var(--line);color:var(--ink);}
+  .btn-outline:hover{background:var(--line-soft);}
+  .btn-danger-outline{background:transparent;border:1px solid #E3B9B9;color:var(--rose);}
+  .btn-danger-outline:hover{background:var(--rose-soft);}
+  .btn-sm{padding:6px 10px;font-size:12px;border-radius:6px;}
+
+  /* ---------- Main ---------- */
+  #main{flex:1;overflow-y:auto;height:100%;}
+  .main-inner{max-width:980px;margin:0 auto;padding:26px 32px 60px;}
+
+  .welcome{
+    display:flex;flex-direction:column;align-items:center;justify-content:center;
+    height:80vh;text-align:center;color:var(--ink-faint);
+  }
+  .welcome .glyph{
+    width:56px;height:56px;border-radius:14px;background:var(--teal-soft);
+    display:flex;align-items:center;justify-content:center;margin-bottom:16px;
+    color:var(--teal-ink);font-size:24px;font-family:'Space Grotesk',sans-serif;font-weight:700;
+  }
+  .welcome h2{color:var(--ink);font-size:19px;margin:0 0 6px;}
+  .welcome p{margin:0 0 18px;font-size:13.5px;max-width:340px;line-height:1.6;}
+
+  /* Profile header / badge */
+  .badge-card{
+    background:var(--surface);border:1px solid var(--line);border-radius:14px;
+    padding:22px 24px;display:flex;gap:20px;align-items:flex-start;position:relative;overflow:hidden;
+    margin-bottom:18px;
+  }
+  .badge-stripe{position:absolute;left:0;top:0;bottom:0;width:5px;}
+  .photo-wrap{position:relative;flex-shrink:0;}
+  .photo{
+    width:88px;height:88px;border-radius:12px;object-fit:cover;background:var(--line-soft);
+    border:1px solid var(--line);display:flex;align-items:center;justify-content:center;
+    color:var(--ink-faint);font-family:'Space Grotesk',sans-serif;font-size:26px;font-weight:700;
+  }
+  .photo-edit-btn{
+    position:absolute;bottom:-6px;right:-6px;background:var(--navy);color:#fff;border:2px solid var(--surface);
+    width:26px;height:26px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;
+  }
+  .badge-main{flex:1;min-width:0;}
+  .badge-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap;}
+  .badge-name{font-size:21px;font-weight:700;margin:0;}
+  .badge-name input{font-family:'Space Grotesk',sans-serif;font-size:21px;font-weight:700;border:none;border-bottom:1.5px solid var(--line);padding:2px 0;width:100%;outline:none;}
+  .badge-name input:focus{border-color:var(--teal);}
+  .badge-role{color:var(--ink-soft);font-size:13.5px;margin-top:3px;}
+  .badge-tags{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;}
+  .tag{
+    padding:3px 9px;border-radius:20px;font-size:11px;font-weight:600;letter-spacing:0.02em;
+  }
+  .tag-tm{background:var(--blue-soft);color:var(--blue);font-family:'JetBrains Mono',monospace;}
+  .tag-status{background:var(--teal-soft);color:var(--teal-ink);}
+  .tag-status.probationary{background:var(--amber-soft);color:var(--amber);}
+  .tag-status.inactive,.tag-status.not-active,.tag-status.suspended{background:var(--rose-soft);color:var(--rose);}
+  .tag-status.on-leave{background:var(--amber-soft);color:var(--amber);}
+  .tag-dept{background:var(--line-soft);color:var(--ink-soft);}
+  .badge-actions{display:flex;gap:8px;flex-shrink:0;}
+
+  /* Tabs */
+  .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:20px;overflow-x:auto;}
+  .tab-btn{
+    background:none;border:none;padding:10px 14px;font-size:13px;font-weight:600;color:var(--ink-faint);
+    border-bottom:2px solid transparent;white-space:nowrap;
+  }
+  .tab-btn:hover{color:var(--ink);}
+  .tab-btn.active{color:var(--teal-ink);border-bottom-color:var(--teal);}
+
+  .panel{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:16px;}
+  .panel h3{font-size:14.5px;margin:0 0 4px;}
+  .panel .panel-desc{font-size:12px;color:var(--ink-faint);margin:0 0 16px;}
+  .panel + .panel{margin-top:16px;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px;}
+  .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px 18px;}
+  @media(max-width:720px){.grid2,.grid3{grid-template-columns:1fr;}}
+
+  .field label{display:block;font-size:11px;font-weight:600;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.04em;margin-bottom:5px;}
+  .field .val{font-size:14px;color:var(--ink);min-height:20px;}
+  .field .val.empty{color:var(--ink-faint);font-style:italic;}
+  .field input,.field select,.field textarea{
+    width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;outline:none;background:#fff;color:var(--ink);
+  }
+  .field input:focus,.field select:focus,.field textarea:focus{border-color:var(--teal);}
+  .field textarea{resize:vertical;min-height:60px;}
+  .field.mono .val, .field.mono input{font-family:'JetBrains Mono',monospace;}
+
+  .subsection-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;}
+  .subsection-head h4{font-size:12.5px;font-weight:700;color:var(--ink-soft);text-transform:uppercase;letter-spacing:0.03em;margin:0;}
+
+  .row-item{display:flex;gap:8px;align-items:center;margin-bottom:8px;}
+  .row-item input,.row-item select{flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:7px;outline:none;}
+  .icon-btn{
+    width:30px;height:30px;border-radius:7px;border:1px solid var(--line);background:#fff;color:var(--ink-faint);
+    display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:14px;
+  }
+  .icon-btn:hover{background:var(--line-soft);}
+  .icon-btn.danger{color:var(--rose);}
+  .icon-btn.danger:hover{background:var(--rose-soft);border-color:#E3B9B9;}
+  .add-btn{
+    background:var(--teal-soft);color:var(--teal-ink);border:1px dashed #9FCFC4;border-radius:8px;
+    padding:8px 12px;font-size:12.5px;font-weight:600;width:100%;text-align:center;
+  }
+  .add-btn:hover{opacity:0.85;}
+
+  .plain-list{margin:0;padding-left:18px;}
+  .plain-list li{margin-bottom:4px;font-size:13.5px;}
+  .empty{color:var(--ink-faint);font-size:13px;font-style:italic;margin:0;}
+
+  table.data-table{width:100%;border-collapse:collapse;font-size:13px;}
+  table.data-table th{
+    text-align:left;font-size:10.5px;color:var(--ink-faint);text-transform:uppercase;letter-spacing:0.03em;
+    padding:0 10px 8px;font-weight:700;border-bottom:1px solid var(--line);
+  }
+  table.data-table td{padding:9px 10px;border-bottom:1px solid var(--line-soft);vertical-align:top;}
+  table.data-table tr:last-child td{border-bottom:none;}
+  .pill-level{padding:2px 8px;border-radius:20px;font-size:11px;font-weight:600;}
+  .pill-level.beginner{background:var(--rose-soft);color:var(--rose);}
+  .pill-level.intermediate{background:var(--amber-soft);color:var(--amber);}
+  .pill-level.advanced{background:var(--teal-soft);color:var(--teal-ink);}
+  .pill-level.expert{background:var(--blue-soft);color:var(--blue);}
+  .expiry-warn{color:var(--rose);font-weight:600;}
+
+  .card-list{display:flex;flex-direction:column;gap:10px;}
+  .mini-card{border:1px solid var(--line);border-radius:9px;padding:12px 14px;}
+  .mini-card .mc-top{display:flex;justify-content:space-between;font-size:13.5px;font-weight:600;}
+  .mini-card .mc-sub{font-size:12px;color:var(--ink-faint);margin-top:3px;}
+  .mini-card .mc-notes{font-size:12.5px;color:var(--ink-soft);margin-top:6px;line-height:1.5;}
+
+  .toast{
+    position:fixed;bottom:22px;left:50%;transform:translateX(-50%);
+    background:var(--navy);color:#fff;padding:10px 18px;border-radius:8px;font-size:13px;
+    box-shadow:0 8px 24px rgba(0,0,0,0.2);opacity:0;pointer-events:none;transition:opacity .2s, transform .2s;z-index:50;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(-4px);}
+
+  .payroll-total{
+    display:flex;justify-content:space-between;align-items:center;background:var(--teal-soft);
+    border-radius:9px;padding:12px 16px;margin-top:4px;
+  }
+  .payroll-total .l{font-size:12.5px;color:var(--teal-ink);font-weight:600;}
+  .payroll-total .n{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:700;color:var(--teal-ink);}
+
+  #photo-input{display:none;}
+
+  /* ---------- Modals (ID card + settings) ---------- */
+  .modal-overlay{
+    display:none;position:fixed;inset:0;background:rgba(19,27,46,0.55);z-index:60;
+    align-items:center;justify-content:center;padding:20px;
+  }
+  .modal-overlay.show{display:flex;}
+  .modal-box{
+    background:#fff;border-radius:14px;padding:22px 24px;max-width:800px;width:100%;
+    max-height:90vh;overflow-y:auto;
+  }
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;}
+  .modal-head h3{margin:0;font-size:16.5px;}
+  .modal-head .x{background:none;border:none;font-size:18px;color:var(--ink-faint);width:30px;height:30px;border-radius:7px;}
+  .modal-head .x:hover{background:var(--line-soft);}
+  .modal-sub{font-size:12.5px;color:var(--ink-faint);margin:0 0 16px;}
+
+  .id-card-stage{display:flex;gap:20px;flex-wrap:wrap;justify-content:center;padding:6px 0 16px;}
+  .id-card{
+    width:340px;height:214px;border-radius:12px;border:1px solid var(--line);
+    position:relative;overflow:hidden;box-shadow:0 6px 18px rgba(19,27,46,0.12);background:#fff;
+    display:flex;flex-direction:column;
+  }
+  .id-card .id-topbar{
+    background:var(--navy);color:#fff;padding:9px 14px;display:flex;flex-direction:column;gap:1px;flex-shrink:0;
+  }
+  .id-card .id-org{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:13.5px;letter-spacing:0.01em;}
+  .id-card .id-tagline{font-size:9.5px;color:#AEB4C4;text-transform:uppercase;letter-spacing:0.05em;}
+  .id-card .id-stripe{height:4px;flex-shrink:0;}
+  .id-card .id-body{flex:1;display:flex;gap:12px;padding:12px 14px;align-items:center;}
+  .id-card .id-photo{
+    width:64px;height:64px;border-radius:9px;object-fit:cover;background:var(--line-soft);flex-shrink:0;
+    display:flex;align-items:center;justify-content:center;color:var(--ink-faint);font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:20px;
+    border:1px solid var(--line);
+  }
+  .id-card .id-name{font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:15px;line-height:1.2;}
+  .id-card .id-role{font-size:11px;color:var(--ink-soft);margin-top:2px;}
+  .id-card .id-tm{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--blue);margin-top:5px;font-weight:600;}
+  .id-card .id-footer{
+    border-top:1px solid var(--line-soft);padding:6px 14px;font-size:9.5px;color:var(--ink-faint);
+    display:flex;justify-content:space-between;flex-shrink:0;
+  }
+  .id-card.back .id-body{flex-direction:column;align-items:center;justify-content:flex-start;gap:6px;padding:12px 14px 6px;}
+  .id-card.back .qr-box{padding:4px;background:#fff;border:1px solid var(--line);border-radius:8px;}
+  .id-card.back .qr-caption{font-size:9px;color:var(--ink-faint);text-align:center;}
+  .id-card.back .id-gov{width:100%;font-size:9.5px;color:var(--ink-soft);line-height:1.5;margin-top:2px;}
+  .id-card.back .id-gov b{color:var(--ink);font-weight:600;}
+
+  .modal-hint{font-size:11.5px;color:var(--ink-faint);text-align:center;line-height:1.6;}
+  .modal-actions{display:flex;gap:8px;justify-content:center;margin-top:14px;}
+
+  .settings-form{display:flex;flex-direction:column;gap:14px;}
+
+  #qr-badge-mini{display:flex;align-items:center;justify-content:center;width:52px;height:52px;border:1px solid var(--line);border-radius:9px;background:#fff;flex-shrink:0;cursor:pointer;}
+  #qr-badge-mini img,#qr-badge-mini canvas,#qr-badge-mini table{width:44px !important;height:44px !important;}
+
+  @media print{
+    body > *:not(.modal-overlay){display:none !important;}
+    .modal-overlay{
+      display:flex !important;position:absolute;inset:0;background:#fff;align-items:flex-start;justify-content:flex-start;
+      padding:0;z-index:1;
+    }
+    .modal-overlay:not(#id-modal){display:none !important;}
+    .modal-box{box-shadow:none;max-width:none;width:auto;max-height:none;overflow:visible;padding:0;}
+    .modal-head,.modal-sub,.modal-hint,.modal-actions{display:none !important;}
+    .id-card-stage{gap:8mm;padding:0;}
+    .id-card{width:3.375in;height:2.125in;box-shadow:none;}
+    @page{margin:10mm;}
+  }
+
+  .footnote{font-size:11.5px;color:var(--ink-faint);line-height:1.6;padding:14px 2px 0;}
+
+  @media(max-width:860px){
+    #sidebar{position:fixed;z-index:20;transform:translateX(-100%);transition:transform .2s;box-shadow:0 0 0 2000px rgba(0,0,0,0);}
+    #sidebar.open{transform:translateX(0);box-shadow:12px 0 30px rgba(0,0,0,0.25);}
+    #mobile-toggle{display:flex;}
+    .main-inner{padding:18px 16px 60px;}
+  }
+  #mobile-toggle{
+    display:none;position:fixed;top:14px;left:14px;z-index:21;background:var(--navy);color:#fff;
+    width:38px;height:38px;border-radius:9px;border:none;align-items:center;justify-content:center;font-size:16px;
+  }
+  .login-screen{
+    min-height:100vh;display:flex;align-items:center;justify-content:center;background:var(--navy);
+    padding:20px;
+  }
+  .login-box{
+    background:var(--surface);border-radius:14px;padding:32px 30px;width:100%;max-width:380px;
+    box-shadow:0 20px 50px rgba(0,0,0,0.3);
+  }
+  .login-box .mark2{display:flex;align-items:center;gap:9px;margin-bottom:6px;}
+  .login-box .dot2{width:10px;height:10px;border-radius:3px;background:var(--teal);}
+  .login-box h1{font-size:19px;margin:0;}
+  .login-box p.sub{color:var(--ink-faint);font-size:12.5px;margin:4px 0 22px;}
+  .login-box .field{margin-bottom:14px;}
+  .login-error{background:var(--rose-soft);color:var(--rose);border-radius:8px;padding:9px 12px;font-size:12.5px;margin-bottom:14px;display:none;}
+  .login-error.show{display:block;}
+  #app-root{display:none;}
+  #app-root.ready{display:block;}
+  .sync-dot{width:7px;height:7px;border-radius:50%;background:#6D7690;display:inline-block;margin-right:6px;flex-shrink:0;}
+  .sync-dot.ok{background:var(--teal);}
+  .sync-dot.busy{background:var(--amber);}
+  .user-row{display:flex;align-items:center;justify-content:space-between;padding:10px 18px;border-top:1px solid var(--navy-line);font-size:11.5px;color:#8B92A6;}
+  .user-row button{background:none;border:none;color:#8B92A6;font-size:11.5px;text-decoration:underline;padding:0;}
+  .user-row button:hover{color:#fff;}
+</style>
+
+</head>
+<body>
+
+<div id="login-screen" class="login-screen">
+  <div class="login-box">
+    <div class="mark2"><div class="dot2"></div><h1>Roster</h1></div>
+    <p class="sub">Sign in to access employee records</p>
+    <div class="login-error" id="login-error"></div>
+    <form id="login-form" onsubmit="return handleLogin(event)">
+      <div class="field"><label>Email</label><input type="email" id="login-email" required autocomplete="username"></div>
+      <div class="field"><label>Password</label><input type="password" id="login-password" required autocomplete="current-password"></div>
+      <button type="submit" class="btn btn-primary" id="login-submit" style="width:100%;margin-top:6px;">Sign in</button>
+    </form>
+  </div>
+</div>
+
+<div id="app-root">
+<button id="mobile-toggle" onclick="toggleSidebar()">☰</button>
+
+<div id="app">
+  <aside id="sidebar">
+    <div class="brand">
+      <div class="mark"><div class="dot"></div><h1>Roster</h1></div>
+      <p>Employee Records System</p>
+    </div>
+    <div class="stat-row" id="stat-row"></div>
+    <div class="search-wrap">
+      <input type="text" id="search-input" placeholder="Search name, TM#, post, dept..." oninput="renderSidebarList()">
+    </div>
+    <div id="emp-list"></div>
+    <div class="sidebar-footer">
+      <button class="btn btn-primary" onclick="createNewEmployee()">＋ Add Employee</button>
+      <button class="btn btn-ghost" onclick="exportAll()">⇩ Export All Records (JSON)</button>
+      <button class="btn btn-ghost" onclick="openSettings()">🪪 ID Card Settings</button>
+    </div>
+    <div class="user-row">
+      <span><span class="sync-dot" id="sync-dot"></span><span id="user-email">—</span></span>
+      <button onclick="signOut()">Sign out</button>
+    </div>
+  </aside>
+
+  <main id="main">
+    <div class="main-inner" id="main-inner">
+      <div class="welcome">
+        <div class="glyph">R</div>
+        <h2>No employee selected</h2>
+        <p>Choose someone from the directory on the left, or add a new employee to create their uniform record.</p>
+        <button class="btn btn-primary" onclick="createNewEmployee()">＋ Add Employee</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+</div>
+
+<input type="file" id="photo-input" accept="image/*" onchange="handlePhotoFile(event)">
+<div class="toast" id="toast"></div>
+
+<div class="modal-overlay" id="id-modal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>ID Card Preview</h3>
+      <button class="x" onclick="closeModal('id-modal')">✕</button>
+    </div>
+    <p class="modal-sub">Front and back, sized to a standard CR80 card (3.375&quot; × 2.125&quot;).</p>
+    <div class="id-card-stage">
+      <div class="id-card front">
+        <div class="id-stripe" id="id-stripe-front"></div>
+        <div class="id-topbar">
+          <div class="id-org" id="id-org-front">Company Name</div>
+          <div class="id-tagline" id="id-tagline-front">Employee Identification</div>
+        </div>
+        <div class="id-body">
+          <div class="id-photo" id="id-photo-front">—</div>
+          <div style="min-width:0;">
+            <div class="id-name" id="id-name-front">—</div>
+            <div class="id-role" id="id-role-front">—</div>
+            <div class="id-tm mono" id="id-tm-front">—</div>
+          </div>
+        </div>
+        <div class="id-footer">
+          <span id="id-dept-front">—</span>
+          <span id="id-status-front">—</span>
+        </div>
+      </div>
+      <div class="id-card back">
+        <div class="id-stripe" id="id-stripe-back"></div>
+        <div class="id-topbar">
+          <div class="id-org" id="id-org-back">Company Name</div>
+          <div class="id-tagline">Scan for employee record</div>
+        </div>
+        <div class="id-body">
+          <div class="qr-box" id="qr-back"></div>
+          <div class="id-gov" id="id-gov-back">—</div>
+        </div>
+        <div class="id-footer" style="justify-content:center;">
+          <span id="id-note-back">If found, please return to HR.</span>
+        </div>
+      </div>
+    </div>
+    <p class="modal-hint">Tip: in the print dialog, set scale to 100% (not "Fit to page") so the card prints at true size.</p>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('id-modal')">Close</button>
+      <button class="btn btn-primary" onclick="window.print()">🖨 Print ID Card</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="settings-modal">
+  <div class="modal-box" style="max-width:440px;">
+    <div class="modal-head">
+      <h3>ID Card Settings</h3>
+      <button class="x" onclick="closeModal('settings-modal')">✕</button>
+    </div>
+    <p class="modal-sub">Applies to every ID card printed from this roster.</p>
+    <div class="settings-form">
+      <div class="field"><label>Organization Name</label><input id="set-org-name" placeholder="e.g. Acme Manufacturing Corp."></div>
+      <div class="field"><label>Card Tagline</label><input id="set-org-tagline" placeholder="e.g. Employee Identification"></div>
+      <div class="field"><label>Back-of-card Return Note</label><input id="set-org-note" placeholder="e.g. If found, please return to HR."></div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('settings-modal')">Cancel</button>
+      <button class="btn btn-primary" onclick="saveOrgSettings()">Save Settings</button>
+    </div>
+  </div>
+</div>
+
+
+<script>
+
+/* =========================================================
+   ROSTER — HR Records System (Supabase-backed)
+   Data model + persistence via Supabase Postgres + Storage + Auth
+   ========================================================= */
+
+const sb = window.supabase.createClient(APP_CONFIG.supabaseUrl, APP_CONFIG.supabaseAnonKey);
+const PHOTO_BUCKET = 'employee-photos';
+
+const DEPT_PALETTE = ['#0E7C6B','#3457A6','#B9740F','#AE4141','#6B4FA0','#2E8B8B','#A0527A'];
+function deptColor(dept){
+  if(!dept) return '#8B92A6';
+  let h=0; for(const c of dept) h = (h*31 + c.charCodeAt(0)) >>> 0;
+  return DEPT_PALETTE[h % DEPT_PALETTE.length];
+}
+function esc(s){ return (s==null?'':String(s)).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m])); }
+function initials(first,last){ return ((first||'').charAt(0)+(last||'').charAt(0)).toUpperCase() || '—'; }
+function statusDotColor(status){
+  const s = (status||'').toLowerCase();
+  if(s==='active') return '#0E7C6B';
+  if(s==='on leave') return '#B9740F';
+  if(s==='suspended' || s==='not active') return '#AE4141';
+  return '#8B92A6';
+}
+function fullName(e){ return [e.firstName, e.middleName ? e.middleName.charAt(0)+'.' : '', e.lastName, e.suffix].filter(Boolean).join(' '); }
+function fmtMoney(v){ if(v===''||v==null||isNaN(v)) return '—'; return '₱' + Number(v).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function fmtDate(v){ if(!v) return '—'; const d=new Date(v+'T00:00:00'); if(isNaN(d)) return v; return d.toLocaleDateString('en-PH',{year:'numeric',month:'short',day:'numeric'}); }
+function uid(){
+  if(window.crypto && crypto.randomUUID) return crypto.randomUUID();
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c=>{
+    const r = Math.random()*16|0, v = c==='x'?r:(r&0x3|0x8); return v.toString(16);
+  });
+}
+
+function blankEmployee(){
+  return {
+    id: uid(), tmNumber:'', lastNumber:'', photo:'',
+    salutation:'', firstName:'', middleName:'', lastName:'', suffix:'',
+    dob:'', gender:'', civilStatus:'', nationality:'',
+    address:'', contactNumber:'', email:'', appEmail:'',
+    emergencyName:'', emergencyRelation:'', emergencyNumber:'',
+    position:'', department:'', delegation:'', employmentStatus:'Regular', activeStatus:'Active',
+    dateHired:'', dateRegularized:'', sourceTimestamp:'',
+    sss:'', philhealth:'', pagibig:'', tin:'',
+    rateType:'Daily', rateAmount:'', rateId:'', scheduleNotes:'',
+    duties:[],
+    payroll:{ basicPay:'', allowances:'', deductions:'', payFrequency:'Semi-monthly', bankAccount:'', payMethod:'Bank Transfer' },
+    benefits:[],
+    competencies:[],
+    credentials:[],
+    performance:[],
+    bonuses:[],
+    awards:[],
+    notes:''
+  };
+}
+
+let directory = [];      // [{id,tmNumber,name,photo,position,department,employmentStatus}]
+let currentId = null;
+let currentEmployee = null;  // full record currently loaded (saved state)
+let draft = null;            // working copy while editing
+let editing = false;
+let activeTab = 'overview';
+
+const TABS = [
+  {key:'overview', label:'Overview'},
+  {key:'gov', label:'Government IDs'},
+  {key:'employment', label:'Employment & Rates'},
+  {key:'payroll', label:'Payroll & Benefits'},
+  {key:'competency', label:'Competency & Credentials'},
+  {key:'performance', label:'Performance & Awards'},
+];
+
+/* ---------------- Storage layer (Supabase) ---------------- */
+const SUMMARY_COLUMNS = 'id, tm_number, first_name, middle_name, last_name, suffix, photo_url, position, department, employment_status, active_status';
+
+// employees row (snake_case) <-> app record (camelCase)
+function rowToEmployee(r){
+  return {
+    id: r.id, tmNumber: r.tm_number || '', lastNumber: r.last_number || '', photo: r.photo_url || '',
+    salutation: r.salutation || '', firstName: r.first_name || '', middleName: r.middle_name || '',
+    lastName: r.last_name || '', suffix: r.suffix || '',
+    dob: r.dob || '', gender: r.gender || '', civilStatus: r.civil_status || '', nationality: r.nationality || '',
+    address: r.address || '', contactNumber: r.contact_number || '', email: r.email || '', appEmail: r.app_email || '',
+    emergencyName: r.emergency_name || '', emergencyRelation: r.emergency_relation || '', emergencyNumber: r.emergency_number || '',
+    position: r.position || '', department: r.department || '', delegation: r.delegation || '',
+    employmentStatus: r.employment_status || 'Regular', activeStatus: r.active_status || 'Active',
+    dateHired: r.date_hired || '', dateRegularized: r.date_regularized || '', sourceTimestamp: r.source_timestamp || '',
+    sss: r.sss || '', philhealth: r.philhealth || '', pagibig: r.pagibig || '', tin: r.tin || '',
+    rateType: r.rate_type || 'Daily', rateAmount: r.rate_amount ?? '', rateId: r.rate_id || '', scheduleNotes: r.schedule_notes || '',
+    duties: r.duties || [],
+    payroll: r.payroll || { basicPay:'', allowances:'', deductions:'', payFrequency:'Semi-monthly', bankAccount:'', payMethod:'Bank Transfer' },
+    benefits: r.benefits || [], competencies: r.competencies || [], credentials: r.credentials || [],
+    performance: r.performance || [], bonuses: r.bonuses || [], awards: r.awards || [],
+    notes: r.notes || ''
+  };
+}
+function emptyToNull(v){ return (v===''||v===undefined) ? null : v; }
+function employeeToRow(e){
+  return {
+    id: e.id, tm_number: e.tmNumber, last_number: e.lastNumber, photo_url: emptyToNull(e.photo),
+    salutation: e.salutation, first_name: e.firstName, middle_name: e.middleName, last_name: e.lastName, suffix: e.suffix,
+    dob: emptyToNull(e.dob), gender: e.gender, civil_status: e.civilStatus, nationality: e.nationality,
+    address: e.address, contact_number: e.contactNumber, email: e.email, app_email: e.appEmail,
+    emergency_name: e.emergencyName, emergency_relation: e.emergencyRelation, emergency_number: e.emergencyNumber,
+    position: e.position, department: e.department, delegation: e.delegation,
+    employment_status: e.employmentStatus, active_status: e.activeStatus,
+    date_hired: emptyToNull(e.dateHired), date_regularized: emptyToNull(e.dateRegularized), source_timestamp: emptyToNull(e.sourceTimestamp),
+    sss: e.sss, philhealth: e.philhealth, pagibig: e.pagibig, tin: e.tin,
+    rate_type: e.rateType, rate_amount: emptyToNull(e.rateAmount), rate_id: e.rateId, schedule_notes: e.scheduleNotes,
+    duties: e.duties, payroll: e.payroll, benefits: e.benefits, competencies: e.competencies,
+    credentials: e.credentials, performance: e.performance, bonuses: e.bonuses, awards: e.awards,
+    notes: e.notes
+  };
+}
+function summaryFromRow(r){
+  return { id:r.id, tmNumber:r.tm_number || '',
+    name: [r.first_name, r.middle_name ? r.middle_name.charAt(0)+'.' : '', r.last_name, r.suffix].filter(Boolean).join(' ') || 'Unnamed Employee',
+    photo: r.photo_url || '', position: r.position, department: r.department,
+    employmentStatus: r.employment_status, activeStatus: r.active_status };
+}
+
+async function loadDirectory(){
+  try{
+    const { data, error } = await sb.from('employees').select(SUMMARY_COLUMNS).order('last_name', {ascending:true});
+    if(error) throw error;
+    directory = (data || []).map(summaryFromRow);
+    setSyncStatus('ok');
+  }catch(e){
+    directory = [];
+    showToast('Could not load employees — check your connection');
+    setSyncStatus('err');
+  }
+}
+async function loadEmployeeRecord(id){
+  try{
+    const { data, error } = await sb.from('employees').select('*').eq('id', id).single();
+    if(error) throw error;
+    return rowToEmployee(data);
+  }catch(e){ return null; }
+}
+async function persistEmployeeRecord(rec){
+  try{
+    setSyncStatus('busy');
+    const row = employeeToRow(rec);
+    const { error } = await sb.from('employees').upsert(row, { onConflict:'id' });
+    if(error) throw error;
+    setSyncStatus('ok');
+    return true;
+  }catch(e){
+    setSyncStatus('err');
+    showToast(e.message && e.message.includes('duplicate') ? 'That TM number is already in use' : 'Save failed — please try again');
+    return false;
+  }
+}
+async function deleteEmployeeRecord(id){
+  try{
+    setSyncStatus('busy');
+    const { error } = await sb.from('employees').delete().eq('id', id);
+    if(error) throw error;
+    setSyncStatus('ok');
+  }catch(e){ setSyncStatus('err'); showToast('Delete failed — please try again'); }
+}
+
+function summaryOf(rec){
+  return { id:rec.id, tmNumber:rec.tmNumber, name: fullName(rec) || 'Unnamed Employee',
+    photo: rec.photo || '', position: rec.position, department: rec.department,
+    employmentStatus: rec.employmentStatus, activeStatus: rec.activeStatus };
+}
+
+function setSyncStatus(state){
+  const dot = document.getElementById('sync-dot');
+  if(!dot) return;
+  dot.classList.remove('ok','busy');
+  if(state==='ok') dot.classList.add('ok');
+  if(state==='busy') dot.classList.add('busy');
+}
+
+/* ---------------- Toast ---------------- */
+let toastTimer=null;
+function showToast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer=setTimeout(()=>t.classList.remove('show'),2200);
+}
+
+function toggleSidebar(){ document.getElementById('sidebar').classList.toggle('open'); }
+
+/* ---------------- Sidebar rendering ---------------- */
+function renderStats(){
+  const total = directory.length;
+  const active = directory.filter(d=>d.employmentStatus!=='Inactive').length;
+  const depts = new Set(directory.map(d=>d.department).filter(Boolean)).size;
+  document.getElementById('stat-row').innerHTML = `
+    <div class="stat-chip"><div class="n">${total}</div><div class="l">Employees</div></div>
+    <div class="stat-chip"><div class="n">${active}</div><div class="l">Active</div></div>
+    <div class="stat-chip"><div class="n">${depts}</div><div class="l">Depts</div></div>
+  `;
+}
+
+function renderSidebarList(){
+  renderStats();
+  const q = document.getElementById('search-input').value.trim().toLowerCase();
+  const list = document.getElementById('emp-list');
+  let items = directory.slice().sort((a,b)=> (a.name||'').localeCompare(b.name||''));
+  if(q){
+    items = items.filter(d => [d.name,d.tmNumber,d.position,d.department].filter(Boolean).join(' ').toLowerCase().includes(q));
+  }
+  if(!items.length){
+    list.innerHTML = `<div class="empty-list">${directory.length? 'No matches for that search.' : 'No employees yet.<br>Add your first record to get started.'}</div>`;
+    return;
+  }
+  list.innerHTML = items.map(d => `
+    <div class="emp-item ${d.id===currentId?'active':''}" onclick="selectEmployee('${d.id}')">
+      ${d.photo ? `<img class="emp-thumb" src="${d.photo}">` : `<div class="emp-thumb">${esc(initials((d.name||'').split(' ')[0], (d.name||'').split(' ').slice(-1)[0]))}</div>`}
+      <div class="meta">
+        <div class="name">${esc(d.name || 'Unnamed Employee')}</div>
+        <div class="sub"><span class="status-dot" style="background:${statusDotColor(d.activeStatus)}"></span>${esc(d.tmNumber || 'No TM#')} · ${esc(d.position || 'No post assigned')}</div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ---------------- Selection / CRUD ---------------- */
+async function selectEmployee(id){
+  editing = false;
+  currentId = id;
+  const rec = await loadEmployeeRecord(id);
+  if(!rec){ showToast('Could not load that record'); return; }
+  currentEmployee = rec;
+  draft = JSON.parse(JSON.stringify(rec));
+  activeTab = 'overview';
+  renderSidebarList();
+  renderMain();
+}
+
+function createNewEmployee(){
+  const rec = blankEmployee();
+  currentId = rec.id;
+  currentEmployee = null; // not yet saved
+  draft = rec;
+  editing = true;
+  activeTab = 'overview';
+  renderSidebarList();
+  renderMain();
+  document.getElementById('sidebar').classList.remove('open');
+}
+
+async function saveDraft(){
+  if(!draft.firstName.trim() || !draft.lastName.trim()){
+    showToast('First and last name are required');
+    activeTab='overview'; editing=true; renderMain();
+    return;
+  }
+  if(!draft.tmNumber.trim()){
+    draft.tmNumber = 'TM-' + String(directory.length + 1).padStart(4,'0');
+  }
+  const ok = await persistEmployeeRecord(draft);
+  if(!ok) return;
+  const idx = directory.findIndex(d=>d.id===draft.id);
+  const s = summaryOf(draft);
+  if(idx>=0) directory[idx]=s; else directory.push(s);
+  currentEmployee = JSON.parse(JSON.stringify(draft));
+  editing = false;
+  renderSidebarList();
+  renderMain();
+  showToast('Record saved');
+}
+
+function cancelEdit(){
+  if(!currentEmployee){ // was a brand-new unsaved employee
+    currentId = null; draft = null; editing = false;
+    renderSidebarList(); renderMain();
+    return;
+  }
+  draft = JSON.parse(JSON.stringify(currentEmployee));
+  editing = false;
+  renderMain();
+}
+
+function startEdit(){ editing = true; renderMain(); }
+
+async function deleteCurrent(){
+  if(!currentEmployee){ currentId=null; draft=null; renderSidebarList(); renderMain(); return; }
+  if(!confirm(`Remove ${fullName(currentEmployee)} from the roster? This cannot be undone.`)) return;
+  await deleteEmployeeRecord(currentEmployee.id);
+  directory = directory.filter(d=>d.id!==currentEmployee.id);
+  currentId=null; currentEmployee=null; draft=null;
+  renderSidebarList(); renderMain();
+  showToast('Employee record removed');
+}
+
+function exportAll(){
+  const blob = new Blob([JSON.stringify(directory,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'roster-directory.json';
+  a.click();
+}
+function exportOne(){
+  const rec = editing ? draft : currentEmployee;
+  const blob = new Blob([JSON.stringify(rec,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = (rec.tmNumber||'employee') + '.json';
+  a.click();
+}
+
+/* ---------------- Org / ID card settings ---------------- */
+let orgSettings = { name:'Company Name', tagline:'Employee Identification', note:'If found, please return to HR.' };
+
+async function loadOrgSettings(){
+  try{
+    const { data, error } = await sb.from('org_settings').select('*').eq('id',1).single();
+    if(error) throw error;
+    if(data) orgSettings = { name: data.org_name, tagline: data.tagline, note: data.return_note };
+  }catch(e){ /* use defaults */ }
+}
+async function saveOrgSettings(){
+  orgSettings.name = document.getElementById('set-org-name').value.trim() || 'Company Name';
+  orgSettings.tagline = document.getElementById('set-org-tagline').value.trim() || 'Employee Identification';
+  orgSettings.note = document.getElementById('set-org-note').value.trim() || 'If found, please return to HR.';
+  try{
+    const { error } = await sb.from('org_settings').update({
+      org_name: orgSettings.name, tagline: orgSettings.tagline, return_note: orgSettings.note
+    }).eq('id', 1);
+    if(error) throw error;
+    showToast('ID card settings saved');
+    closeModal('settings-modal');
+  }catch(e){ showToast('Could not save settings — try again'); }
+}
+function openSettings(){
+  document.getElementById('set-org-name').value = orgSettings.name;
+  document.getElementById('set-org-tagline').value = orgSettings.tagline;
+  document.getElementById('set-org-note').value = orgSettings.note;
+  openModal('settings-modal');
+}
+
+function openModal(id){ document.getElementById(id).classList.add('show'); }
+function closeModal(id){ document.getElementById(id).classList.remove('show'); }
+
+/* ---------------- QR + ID card ---------------- */
+function qrPayload(rec){
+  return JSON.stringify({
+    tm: rec.tmNumber || '',
+    name: fullName(rec),
+    position: rec.position || '',
+    department: rec.department || '',
+    status: rec.activeStatus || rec.employmentStatus || '',
+    hired: rec.dateHired || ''
+  });
+}
+function renderQR(containerId, text, size){
+  const el = document.getElementById(containerId);
+  if(!el || typeof QRCode === 'undefined') return;
+  el.innerHTML = '';
+  new QRCode(el, { text: text, width: size, height: size, colorDark: '#131B2E', colorLight: '#ffffff', correctLevel: QRCode.CorrectLevel.M });
+}
+
+function openIdPreview(){
+  const rec = currentEmployee;
+  if(!rec){ showToast('Save this record first, then print the ID card'); return; }
+  const color = deptColor(rec.department);
+  document.getElementById('id-stripe-front').style.background = color;
+  document.getElementById('id-stripe-back').style.background = color;
+  document.getElementById('id-org-front').textContent = orgSettings.name;
+  document.getElementById('id-org-back').textContent = orgSettings.name;
+  document.getElementById('id-tagline-front').textContent = orgSettings.tagline;
+  document.getElementById('id-note-back').textContent = orgSettings.note;
+
+  const photoEl = document.getElementById('id-photo-front');
+  if(rec.photo){ photoEl.innerHTML = `<img src="${rec.photo}" style="width:100%;height:100%;object-fit:cover;border-radius:9px;">`; }
+  else { photoEl.textContent = initials(rec.firstName, rec.lastName); }
+
+  document.getElementById('id-name-front').textContent = fullName(rec) || 'Unnamed Employee';
+  document.getElementById('id-role-front').textContent = [rec.position, rec.department].filter(Boolean).join(' · ') || 'No post assigned';
+  document.getElementById('id-tm-front').textContent = rec.tmNumber || 'No TM#';
+  document.getElementById('id-dept-front').textContent = rec.department || '—';
+  document.getElementById('id-status-front').textContent = rec.activeStatus || rec.employmentStatus || '—';
+
+  const govLines = [
+    rec.sss ? `<b>SSS</b> ${esc(rec.sss)}` : '',
+    rec.philhealth ? `<b>PhilHealth</b> ${esc(rec.philhealth)}` : '',
+    rec.pagibig ? `<b>Pag-IBIG</b> ${esc(rec.pagibig)}` : '',
+    rec.emergencyNumber ? `<b>Emergency</b> ${esc(rec.emergencyName||'')} ${esc(rec.emergencyNumber)}` : ''
+  ].filter(Boolean);
+  document.getElementById('id-gov-back').innerHTML = govLines.length ? govLines.join('<br>') : 'No government ID numbers on file yet.';
+
+  renderQR('qr-back', qrPayload(rec), 92);
+  openModal('id-modal');
+}
+
+/* ---------------- Photo upload (Supabase Storage) ---------------- */
+function triggerPhoto(){ document.getElementById('photo-input').click(); }
+function handlePhotoFile(ev){
+  const file = ev.target.files[0];
+  if(!file) return;
+  const img = new Image();
+  const reader = new FileReader();
+  reader.onload = e => { img.src = e.target.result; };
+  img.onload = () => {
+    const size = 240;
+    const canvas = document.createElement('canvas');
+    canvas.width = size; canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    const scale = Math.max(size/img.width, size/img.height);
+    const w = img.width*scale, h = img.height*scale;
+    ctx.drawImage(img, (size-w)/2, (size-h)/2, w, h);
+    canvas.toBlob(async (blob) => {
+      showToast('Uploading photo…');
+      try{
+        const path = `${draft.id}.jpg`;
+        const { error: upErr } = await sb.storage.from(PHOTO_BUCKET).upload(path, blob, {
+          contentType: 'image/jpeg', upsert: true
+        });
+        if(upErr) throw upErr;
+        const { data } = sb.storage.from(PHOTO_BUCKET).getPublicUrl(path);
+        // cache-bust so the new photo shows immediately even at the same URL
+        draft.photo = data.publicUrl + '?t=' + Date.now();
+        renderMain();
+        showToast('Photo updated — click Save Record to keep it');
+      }catch(e){
+        showToast('Photo upload failed — please try again');
+      }
+    }, 'image/jpeg', 0.82);
+  };
+  reader.readAsDataURL(file);
+  ev.target.value = '';
+}
+
+/* ---------------- Field helpers ---------------- */
+function field(label, path, opts={}){
+  const value = getPath(draft, path);
+  const dispValue = getPath(currentEmployee || draft, path);
+  if(editing){
+    if(opts.type==='select'){
+      return `<div class="field ${opts.mono?'mono':''}"><label>${label}</label>
+        <select onchange="setPath('${path}', this.value)">
+          ${opts.options.map(o=>`<option value="${esc(o)}" ${value===o?'selected':''}>${esc(o)}</option>`).join('')}
+        </select></div>`;
+    }
+    if(opts.type==='textarea'){
+      return `<div class="field"><label>${label}</label><textarea oninput="setPath('${path}', this.value)">${esc(value)}</textarea></div>`;
+    }
+    return `<div class="field ${opts.mono?'mono':''}"><label>${label}</label>
+      <input type="${opts.type||'text'}" value="${esc(value)}" placeholder="${esc(opts.placeholder||'')}" oninput="setPath('${path}', this.value)"></div>`;
+  }
+  const shown = dispValue;
+  return `<div class="field ${opts.mono?'mono':''}"><label>${label}</label>
+    <div class="val ${!shown?'empty':''}">${shown ? (opts.format ? opts.format(shown) : esc(shown)) : (opts.emptyText||'Not set')}</div></div>`;
+}
+function getPath(obj, path){ return path.split('.').reduce((o,k)=> (o&&o[k]!==undefined)?o[k]:'', obj); }
+function computeAge(dob){
+  if(!dob) return null;
+  const d = new Date(dob+'T00:00:00');
+  if(isNaN(d)) return null;
+  const now = new Date();
+  let age = now.getFullYear() - d.getFullYear();
+  const m = now.getMonth() - d.getMonth();
+  if(m < 0 || (m===0 && now.getDate() < d.getDate())) age--;
+  return (age>=0 && age<130) ? age : null;
+}
+function computedAgeField(){
+  const dobVal = editing ? draft.dob : (currentEmployee||draft).dob;
+  const age = computeAge(dobVal);
+  return `<div class="field"><label>Age</label><div class="val ${age==null?'empty':''}">${age==null?'Set date of birth':age+' yrs'}</div></div>`;
+}
+function setPath(path, value){
+  const parts = path.split('.');
+  let o = draft;
+  for(let i=0;i<parts.length-1;i++) o = o[parts[i]];
+  o[parts[parts.length-1]] = value;
+  // live-sync header fields without full rerender for smooth typing
+  if(['firstName','middleName','lastName','suffix','tmNumber','position','department','employmentStatus'].includes(path)){
+    updateBadgeLive();
+  }
+}
+function updateBadgeLive(){
+  const nameEl = document.getElementById('badge-name-display');
+  if(nameEl) nameEl.textContent = fullName(draft) || 'Unnamed Employee';
+}
+
+/* ---------------- Array section helpers ---------------- */
+function addArrItem(key, template){
+  draft[key].push(JSON.parse(JSON.stringify(template)));
+  renderMain();
+}
+function removeArrItem(key, idx){
+  draft[key].splice(idx,1);
+  renderMain();
+}
+function setArrField(key, idx, field, value){
+  draft[key][idx][field] = value;
+}
+function setDutyField(idx, value){ draft.duties[idx] = value; }
+
+/* ---------------- Main render ---------------- */
+function renderMain(){
+  const el = document.getElementById('main-inner');
+  if(!draft){
+    el.innerHTML = `
+      <div class="welcome">
+        <div class="glyph">R</div>
+        <h2>No employee selected</h2>
+        <p>Choose someone from the directory on the left, or add a new employee to create their uniform record.</p>
+        <button class="btn btn-primary" onclick="createNewEmployee()">＋ Add Employee</button>
+      </div>`;
+    return;
+  }
+  const statusClass = (draft.employmentStatus||'').toLowerCase();
+  el.innerHTML = `
+    <div class="badge-card">
+      <div class="badge-stripe" style="background:${deptColor(draft.department)}"></div>
+      <div class="photo-wrap">
+        ${draft.photo ? `<img class="photo" src="${draft.photo}">` : `<div class="photo">${esc(initials(draft.firstName,draft.lastName))}</div>`}
+        ${editing ? `<button class="photo-edit-btn" onclick="triggerPhoto()" title="Change photo">✎</button>` : ''}
+      </div>
+      <div class="badge-main">
+        <div class="badge-top">
+          <div style="flex:1;min-width:200px;">
+            ${editing ? `
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <input placeholder="First name" value="${esc(draft.firstName)}" oninput="setPath('firstName',this.value)" style="font-family:'Space Grotesk';font-size:18px;font-weight:700;border:none;border-bottom:1.5px solid var(--line);padding:2px 0;width:140px;outline:none;">
+                <input placeholder="M.I." value="${esc(draft.middleName)}" oninput="setPath('middleName',this.value)" style="font-family:'Space Grotesk';font-size:18px;font-weight:700;border:none;border-bottom:1.5px solid var(--line);padding:2px 0;width:60px;outline:none;">
+                <input placeholder="Last name" value="${esc(draft.lastName)}" oninput="setPath('lastName',this.value)" style="font-family:'Space Grotesk';font-size:18px;font-weight:700;border:none;border-bottom:1.5px solid var(--line);padding:2px 0;width:160px;outline:none;">
+                <input placeholder="Suffix" value="${esc(draft.suffix)}" oninput="setPath('suffix',this.value)" style="font-family:'Space Grotesk';font-size:18px;font-weight:700;border:none;border-bottom:1.5px solid var(--line);padding:2px 0;width:70px;outline:none;">
+              </div>
+            ` : `<h2 class="badge-name" id="badge-name-display">${esc(fullName(draft) || 'Unnamed Employee')}</h2>`}
+            <div class="badge-role">
+              ${editing ? `
+                <input placeholder="Position / Post" value="${esc(draft.position)}" oninput="setPath('position',this.value)" style="border:none;border-bottom:1px solid var(--line);padding:2px 0;width:160px;font-size:13px;outline:none;margin-right:8px;">
+                <input placeholder="Department" value="${esc(draft.department)}" oninput="setPath('department',this.value)" style="border:none;border-bottom:1px solid var(--line);padding:2px 0;width:140px;font-size:13px;outline:none;">
+              ` : `${esc(draft.position || 'No post assigned')} ${draft.department ? '· '+esc(draft.department) : ''}`}
+            </div>
+            <div class="badge-tags">
+              <span class="tag tag-tm mono">${esc(draft.tmNumber || (editing?'TM# auto-assigned on save':'No TM#'))}</span>
+              <span class="tag tag-status ${statusClass}">${esc(draft.employmentStatus || 'Status not set')}</span>
+              ${draft.activeStatus ? `<span class="tag tag-status ${(draft.activeStatus||'').toLowerCase().replace(' ','-')}">${esc(draft.activeStatus)}</span>` : ''}
+              ${draft.delegation ? `<span class="tag tag-dept">${esc(draft.delegation)}</span>` : ''}
+            </div>
+            ${(!editing && draft.sourceTimestamp) ? `<div style="font-size:11px;color:var(--ink-faint);margin-top:8px;">Source record last updated ${fmtDate(draft.sourceTimestamp)}</div>` : ''}
+          </div>
+          <div class="badge-actions">
+            ${(!editing && currentEmployee) ? `<div id="qr-badge-mini" title="Preview / print ID card" onclick="openIdPreview()"></div>` : ''}
+            ${editing ? `
+              <button class="btn btn-outline btn-sm" onclick="cancelEdit()">Cancel</button>
+              <button class="btn btn-primary btn-sm" onclick="saveDraft()">Save Record</button>
+            ` : `
+              <button class="btn btn-outline btn-sm" onclick="openIdPreview()">🪪 Print ID</button>
+              <button class="btn btn-outline btn-sm" onclick="exportOne()">⇩ Export</button>
+              <button class="btn btn-outline btn-sm" onclick="startEdit()">✎ Edit</button>
+              <button class="btn btn-danger-outline btn-sm" onclick="deleteCurrent()">Delete</button>
+            `}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabs">
+      ${TABS.map(t=>`<button class="tab-btn ${activeTab===t.key?'active':''}" onclick="setTab('${t.key}')">${t.label}</button>`).join('')}
+    </div>
+
+    <div id="tab-content"></div>
+  `;
+  renderTab();
+  if(!editing && currentEmployee){
+    renderQR('qr-badge-mini', qrPayload(currentEmployee), 44);
+  }
+}
+
+function setTab(key){ activeTab = key; renderTab(); }
+
+function renderTab(){
+  const c = document.getElementById('tab-content');
+  if(activeTab==='overview') c.innerHTML = tabOverview();
+  else if(activeTab==='gov') c.innerHTML = tabGov();
+  else if(activeTab==='employment') c.innerHTML = tabEmployment();
+  else if(activeTab==='payroll') c.innerHTML = tabPayroll();
+  else if(activeTab==='competency') c.innerHTML = tabCompetency();
+  else if(activeTab==='performance') c.innerHTML = tabPerformance();
+}
+
+/* ---- Tab: Overview ---- */
+function tabOverview(){
+  return `
+    <div class="panel">
+      <h3>Personal Background</h3>
+      <p class="panel-desc">Identity and demographic information on file.</p>
+      <div class="grid3">
+        ${field('Salutation','salutation',{type:'select',options:['','Mr.','Ms.','Mrs.','Dr.','Engr.']})}
+        ${field('Date of Birth','dob',{type:'date'})}
+        ${computedAgeField()}
+        ${field('Gender','gender',{type:'select',options:['','Male','Female','Prefer not to say']})}
+        ${field('Civil Status','civilStatus',{type:'select',options:['','Single','Married','Widowed','Separated']})}
+        ${field('Nationality','nationality')}
+        ${field('Contact Number','contactNumber')}
+        ${field('Personal Email','email',{type:'email'})}
+        ${field('Company / App Email','appEmail',{type:'email'})}
+      </div>
+      <div style="margin-top:14px;">${field('Home Address','address',{type:'textarea'})}</div>
+    </div>
+    <div class="panel">
+      <h3>Emergency Contact</h3>
+      <p class="panel-desc">Who to reach in case of an emergency.</p>
+      <div class="grid3">
+        ${field('Contact Name','emergencyName')}
+        ${field('Relationship','emergencyRelation')}
+        ${field('Contact Number','emergencyNumber')}
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Notes</h3>
+      <p class="panel-desc">Any general remarks for this employee's file.</p>
+      ${field('','notes',{type:'textarea'})}
+    </div>
+  `;
+}
+
+/* ---- Tab: Government IDs ---- */
+function tabGov(){
+  return `
+    <div class="panel">
+      <h3>Government-Mandated Numbers</h3>
+      <p class="panel-desc">Used for statutory contributions and reporting.</p>
+      <div class="grid2">
+        ${field('SSS Number','sss',{mono:true,placeholder:'34-1234567-8'})}
+        ${field('PhilHealth Number','philhealth',{mono:true,placeholder:'12-345678901-2'})}
+        ${field('Pag-IBIG (HDMF) Number','pagibig',{mono:true,placeholder:'1234-5678-9012'})}
+        ${field('TIN','tin',{mono:true,placeholder:'123-456-789-000'})}
+      </div>
+    </div>
+  `;
+}
+
+/* ---- Tab: Employment & Rates ---- */
+function tabEmployment(){
+  const dutiesHtml = editing ? `
+      ${draft.duties.map((d,i)=>`
+        <div class="row-item">
+          <input value="${esc(d)}" placeholder="e.g. Operate CNC machine, line 3" oninput="setDutyField(${i}, this.value)">
+          <button class="icon-btn danger" onclick="removeArrItem('duties',${i})">✕</button>
+        </div>`).join('')}
+      <button class="add-btn" onclick="addArrItem('duties','')">+ Add duty / responsibility</button>
+    ` : (draft.duties.length ? `<ul class="plain-list">${draft.duties.map(d=>`<li>${esc(d)}</li>`).join('')}</ul>` : `<p class="empty">No duties listed yet.</p>`);
+
+  return `
+    <div class="panel">
+      <h3>Post & Assignment</h3>
+      <p class="panel-desc">Where this employee is placed and how they're classified.</p>
+      <div class="grid3">
+        ${field('Position / Post','position')}
+        ${field('Department','department')}
+        ${field('Delegation / Branch / Site','delegation')}
+        ${field('Employment Classification','employmentStatus',{type:'select',options:['Regular','Probationary','Contractual','Project-based','Part-time','Inactive']})}
+        ${field('Current Status','activeStatus',{type:'select',options:['Active','Not Active','On Leave','Suspended']})}
+        ${field('Legacy / Last Number','lastNumber',{mono:true})}
+        ${field('Date Hired','dateHired',{type:'date',format:fmtDate})}
+        ${field('Date Regularized','dateRegularized',{type:'date',format:fmtDate})}
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Rate</h3>
+      <p class="panel-desc">Base compensation rate for this role.</p>
+      <div class="grid3">
+        ${field('Rate Type','rateType',{type:'select',options:['Monthly','Daily','Hourly','Piece-rate','Commission-based']})}
+        ${field('Rate Amount','rateAmount',{type:'number',format:fmtMoney})}
+        ${field('Rate ID','rateId',{mono:true})}
+      </div>
+      <div style="margin-top:14px;">${field('Schedule / Shift Notes','scheduleNotes',{type:'textarea',placeholder:'e.g. Mon–Sat, 7am–4pm, rotating shift'})}</div>
+    </div>
+    <div class="panel">
+      <div class="subsection-head"><h4>Duties & Responsibilities</h4></div>
+      ${dutiesHtml}
+    </div>
+  `;
+}
+
+/* ---- Tab: Payroll & Benefits ---- */
+function tabPayroll(){
+  const p = draft.payroll;
+  const basic = parseFloat(p.basicPay)||0, allow = parseFloat(p.allowances)||0, ded = parseFloat(p.deductions)||0;
+  const net = basic + allow - ded;
+  const benefitsHtml = editing ? `
+      ${draft.benefits.map((b,i)=>`
+        <div class="row-item">
+          <input value="${esc(b.name)}" placeholder="Benefit (e.g. HMO)" oninput="setArrField('benefits',${i},'name',this.value)" style="max-width:200px;">
+          <input value="${esc(b.details)}" placeholder="Details (e.g. Maxicare, ₱100k coverage)" oninput="setArrField('benefits',${i},'details',this.value)">
+          <button class="icon-btn danger" onclick="removeArrItem('benefits',${i})">✕</button>
+        </div>`).join('')}
+      <button class="add-btn" onclick="addArrItem('benefits',{name:'',details:''})">+ Add benefit</button>
+    ` : (draft.benefits.length ? `
+      <table class="data-table"><thead><tr><th>Benefit</th><th>Details</th></tr></thead>
+      <tbody>${draft.benefits.map(b=>`<tr><td>${esc(b.name)||'—'}</td><td>${esc(b.details)||'—'}</td></tr>`).join('')}</tbody></table>
+    ` : `<p class="empty">No benefits recorded yet.</p>`);
+
+  return `
+    <div class="panel">
+      <h3>Payroll Setup</h3>
+      <p class="panel-desc">Pay components processed each cycle.</p>
+      <div class="grid3">
+        ${field('Basic Pay','payroll.basicPay',{type:'number',format:fmtMoney})}
+        ${field('Allowances','payroll.allowances',{type:'number',format:fmtMoney})}
+        ${field('Standard Deductions','payroll.deductions',{type:'number',format:fmtMoney})}
+        ${field('Pay Frequency','payroll.payFrequency',{type:'select',options:['Weekly','Semi-monthly','Monthly']})}
+        ${field('Pay Method','payroll.payMethod',{type:'select',options:['Bank Transfer','Cash','Check']})}
+        ${field('Bank / Account Number','payroll.bankAccount',{mono:true})}
+      </div>
+      <div class="payroll-total">
+        <span class="l">Estimated net per cycle</span>
+        <span class="n">${fmtMoney(net)}</span>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="subsection-head"><h4>Benefits</h4></div>
+      ${benefitsHtml}
+    </div>
+  `;
+}
+
+/* ---- Tab: Competency & Credentials ---- */
+function tabCompetency(){
+  const compHtml = editing ? `
+      ${draft.competencies.map((c,i)=>`
+        <div class="row-item">
+          <input value="${esc(c.name)}" placeholder="Competency (e.g. Forklift Operation)" oninput="setArrField('competencies',${i},'name',this.value)">
+          <select onchange="setArrField('competencies',${i},'level',this.value)" style="max-width:140px;">
+            ${['','Beginner','Intermediate','Advanced','Expert'].map(l=>`<option value="${l}" ${c.level===l?'selected':''}>${l||'Level'}</option>`).join('')}
+          </select>
+          <input type="date" value="${esc(c.dateAssessed)}" oninput="setArrField('competencies',${i},'dateAssessed',this.value)" style="max-width:150px;">
+          <button class="icon-btn danger" onclick="removeArrItem('competencies',${i})">✕</button>
+        </div>`).join('')}
+      <button class="add-btn" onclick="addArrItem('competencies',{name:'',level:'',dateAssessed:''})">+ Add competency</button>
+    ` : (draft.competencies.length ? `
+      <table class="data-table"><thead><tr><th>Competency</th><th>Level</th><th>Assessed</th></tr></thead>
+      <tbody>${draft.competencies.map(c=>`<tr><td>${esc(c.name)||'—'}</td><td>${c.level?`<span class="pill-level ${c.level.toLowerCase()}">${esc(c.level)}</span>`:'—'}</td><td>${fmtDate(c.dateAssessed)}</td></tr>`).join('')}</tbody></table>
+    ` : `<p class="empty">No competencies logged yet.</p>`);
+
+  const today = new Date();
+  const credHtml = editing ? `
+      ${draft.credentials.map((c,i)=>`
+        <div class="row-item">
+          <input value="${esc(c.name)}" placeholder="Credential / Certification" oninput="setArrField('credentials',${i},'name',this.value)">
+          <input value="${esc(c.issuer)}" placeholder="Issued by" oninput="setArrField('credentials',${i},'issuer',this.value)" style="max-width:150px;">
+          <input type="date" value="${esc(c.dateObtained)}" oninput="setArrField('credentials',${i},'dateObtained',this.value)" style="max-width:150px;">
+          <input type="date" value="${esc(c.expiryDate)}" oninput="setArrField('credentials',${i},'expiryDate',this.value)" style="max-width:150px;">
+          <button class="icon-btn danger" onclick="removeArrItem('credentials',${i})">✕</button>
+        </div>`).join('')}
+      <button class="add-btn" onclick="addArrItem('credentials',{name:'',issuer:'',dateObtained:'',expiryDate:''})">+ Add credential</button>
+    ` : (draft.credentials.length ? `
+      <table class="data-table"><thead><tr><th>Credential</th><th>Issuer</th><th>Obtained</th><th>Expires</th></tr></thead>
+      <tbody>${draft.credentials.map(c=>{
+        const exp = c.expiryDate ? new Date(c.expiryDate+'T00:00:00') : null;
+        const soon = exp && (exp - today) < 1000*60*60*24*60;
+        return `<tr><td>${esc(c.name)||'—'}</td><td>${esc(c.issuer)||'—'}</td><td>${fmtDate(c.dateObtained)}</td><td class="${soon?'expiry-warn':''}">${fmtDate(c.expiryDate)}</td></tr>`;
+      }).join('')}</tbody></table>
+    ` : `<p class="empty">No credentials on file yet.</p>`);
+
+  return `
+    <div class="panel">
+      <div class="subsection-head"><h4>Competencies</h4></div>
+      <p class="panel-desc">Skills assessed for this role.</p>
+      ${compHtml}
+    </div>
+    <div class="panel">
+      <div class="subsection-head"><h4>Credentials & Certifications</h4></div>
+      <p class="panel-desc">Licenses, trainings, and certifications, with expiry tracking.</p>
+      ${credHtml}
+    </div>
+  `;
+}
+
+/* ---- Tab: Performance & Awards ---- */
+function tabPerformance(){
+  const perfHtml = editing ? `
+      ${draft.performance.map((p,i)=>`
+        <div class="mini-card" style="margin-bottom:8px;">
+          <div class="row-item" style="margin-bottom:6px;">
+            <input value="${esc(p.period)}" placeholder="Period (e.g. Q2 2026)" oninput="setArrField('performance',${i},'period',this.value)" style="max-width:150px;">
+            <input value="${esc(p.rating)}" placeholder="Rating (e.g. 4.5/5)" oninput="setArrField('performance',${i},'rating',this.value)" style="max-width:120px;">
+            <input value="${esc(p.reviewer)}" placeholder="Reviewer" oninput="setArrField('performance',${i},'reviewer',this.value)" style="max-width:150px;">
+            <button class="icon-btn danger" onclick="removeArrItem('performance',${i})">✕</button>
+          </div>
+          <textarea placeholder="Notes / feedback" oninput="setArrField('performance',${i},'notes',this.value)" style="width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:7px;min-height:50px;">${esc(p.notes)}</textarea>
+        </div>`).join('')}
+      <button class="add-btn" onclick="addArrItem('performance',{period:'',rating:'',reviewer:'',notes:''})">+ Add performance review</button>
+    ` : (draft.performance.length ? `<div class="card-list">${draft.performance.map(p=>`
+        <div class="mini-card">
+          <div class="mc-top"><span>${esc(p.period)||'Review'}</span><span>${esc(p.rating)||'—'}</span></div>
+          <div class="mc-sub">Reviewed by ${esc(p.reviewer)||'—'}</div>
+          ${p.notes ? `<div class="mc-notes">${esc(p.notes)}</div>` : ''}
+        </div>`).join('')}</div>` : `<p class="empty">No performance reviews recorded yet.</p>`);
+
+  const bonusHtml = editing ? `
+      ${draft.bonuses.map((b,i)=>`
+        <div class="row-item">
+          <input value="${esc(b.type)}" placeholder="Type (e.g. 13th Month, Incentive)" oninput="setArrField('bonuses',${i},'type',this.value)">
+          <input type="number" value="${esc(b.amount)}" placeholder="Amount" oninput="setArrField('bonuses',${i},'amount',this.value)" style="max-width:130px;">
+          <input type="date" value="${esc(b.date)}" oninput="setArrField('bonuses',${i},'date',this.value)" style="max-width:150px;">
+          <button class="icon-btn danger" onclick="removeArrItem('bonuses',${i})">✕</button>
+        </div>`).join('')}
+      <button class="add-btn" onclick="addArrItem('bonuses',{type:'',amount:'',date:''})">+ Add bonus</button>
+    ` : (draft.bonuses.length ? `
+      <table class="data-table"><thead><tr><th>Type</th><th>Amount</th><th>Date</th></tr></thead>
+      <tbody>${draft.bonuses.map(b=>`<tr><td>${esc(b.type)||'—'}</td><td>${fmtMoney(b.amount)}</td><td>${fmtDate(b.date)}</td></tr>`).join('')}</tbody></table>
+    ` : `<p class="empty">No bonuses recorded yet.</p>`);
+
+  const awardHtml = editing ? `
+      ${draft.awards.map((a,i)=>`
+        <div class="row-item">
+          <input value="${esc(a.title)}" placeholder="Award title" oninput="setArrField('awards',${i},'title',this.value)">
+          <input type="date" value="${esc(a.date)}" oninput="setArrField('awards',${i},'date',this.value)" style="max-width:150px;">
+          <button class="icon-btn danger" onclick="removeArrItem('awards',${i})">✕</button>
+        </div>
+        <div class="row-item" style="margin-top:-4px;">
+          <input value="${esc(a.description)}" placeholder="Description" oninput="setArrField('awards',${i},'description',this.value)" style="margin-left:0;">
+        </div>`).join('')}
+      <button class="add-btn" onclick="addArrItem('awards',{title:'',date:'',description:''})">+ Add award / recognition</button>
+    ` : (draft.awards.length ? `<div class="card-list">${draft.awards.map(a=>`
+        <div class="mini-card">
+          <div class="mc-top"><span>🏆 ${esc(a.title)||'Award'}</span><span>${fmtDate(a.date)}</span></div>
+          ${a.description ? `<div class="mc-notes">${esc(a.description)}</div>` : ''}
+        </div>`).join('')}</div>` : `<p class="empty">No awards recorded yet.</p>`);
+
+  return `
+    <div class="panel">
+      <div class="subsection-head"><h4>Performance Reviews</h4></div>
+      ${perfHtml}
+    </div>
+    <div class="panel">
+      <div class="subsection-head"><h4>Bonuses</h4></div>
+      ${bonusHtml}
+    </div>
+    <div class="panel">
+      <div class="subsection-head"><h4>Awards & Recognition</h4></div>
+      ${awardHtml}
+    </div>
+  `;
+}
+
+/* ---------------- Auth ---------------- */
+async function handleLogin(ev){
+  ev.preventDefault();
+  const email = document.getElementById('login-email').value.trim();
+  const password = document.getElementById('login-password').value;
+  const errEl = document.getElementById('login-error');
+  const btn = document.getElementById('login-submit');
+  errEl.classList.remove('show');
+  btn.disabled = true; btn.textContent = 'Signing in…';
+  try{
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if(error) throw error;
+    // onAuthStateChange below picks up the new session and boots the app
+  }catch(e){
+    errEl.textContent = e.message || 'Sign in failed';
+    errEl.classList.add('show');
+  }finally{
+    btn.disabled = false; btn.textContent = 'Sign in';
+  }
+  return false;
+}
+
+async function signOut(){
+  await sb.auth.signOut();
+}
+
+function showLoginScreen(){
+  document.getElementById('login-screen').style.display = 'flex';
+  document.getElementById('app-root').classList.remove('ready');
+}
+
+async function showApp(session){
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app-root').classList.add('ready');
+  const emailEl = document.getElementById('user-email');
+  if(emailEl) emailEl.textContent = session.user.email;
+  await Promise.all([loadDirectory(), loadOrgSettings()]);
+  renderSidebarList();
+  renderMain();
+}
+
+/* ---------------- Init ---------------- */
+async function init(){
+  const { data: { session } } = await sb.auth.getSession();
+  if(session){ await showApp(session); } else { showLoginScreen(); }
+
+  sb.auth.onAuthStateChange((event, session) => {
+    if(event === 'SIGNED_IN' && session){ showApp(session); }
+    if(event === 'SIGNED_OUT'){
+      currentId = null; currentEmployee = null; draft = null; directory = [];
+      document.getElementById('login-email').value = '';
+      document.getElementById('login-password').value = '';
+      showLoginScreen();
+    }
+  });
+}
+init();
+
+</script>
+</body>
+</html>
